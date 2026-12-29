@@ -1,0 +1,73 @@
+name: 构建并发布 Windows 独立程序
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "要附加 AppKeeper.exe 的 Release 标签，例如 v1.2.0"
+        required: true
+        default: "v1.2.0"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: 测试、构建并发布 Windows 单文件程序
+    runs-on: windows-latest
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v4
+
+      - name: 安装 Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安装依赖与打包工具
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install --upgrade pip
+          .\.venv\Scripts\python.exe -m pip install -r requirements.txt pyinstaller pillow
+
+      - name: 运行自动化测试
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QPA_FONTDIR: C:\Windows\Fonts
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: .\.venv\Scripts\python.exe -X utf8 -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: 构建独立可执行文件
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_exe.ps1
+
+      - name: 校验构建产物
+        shell: pwsh
+        run: |
+          if (-not (Test-Path -LiteralPath .\AppKeeper.exe)) { throw "未找到构建产物 AppKeeper.exe" }
+          $item = Get-Item -LiteralPath .\AppKeeper.exe
+          $hash = (Get-FileHash -LiteralPath .\AppKeeper.exe -Algorithm SHA256).Hash
+          Write-Host "可执行文件大小：$($item.Length) 字节"
+          Write-Host "SHA256：$hash"
+
+      - name: 保存工作流产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: AppKeeper-windows-${{ github.run_number }}
+          path: AppKeeper.exe
+          if-no-files-found: error
+
+      - name: 附加到 GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "找不到 Release：$env:RELEASE_TAG" }
+          gh release upload $env:RELEASE_TAG .\AppKeeper.exe --repo $env:GITHUB_REPOSITORY --clobber
+          if ($LASTEXITCODE -ne 0) { throw "上传 Release 附件失败" }
+          gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --json assets --jq '.assets[] | [.name, .size, .state] | @tsv'

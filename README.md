@@ -33,7 +33,7 @@
 
 ### 方式一：直接运行独立可执行文件（推荐，无需 Python）
 
-双击 `AppKeeper.exe`。首次启动会弹出 Root 提权命令选择框：
+从 [GitHub Releases](https://github.com/xiaolu5hao/AppKeeper/releases/latest) 下载 `AppKeeper.exe`（或在本地按「构建独立可执行文件」生成后）双击运行。首次启动会弹出 Root 提权命令选择框：
 
 1. 先用 USB 连接手机，开启开发者选项中的 **USB 调试**，并在手机上允许本机调试授权。
 2. 确认手机已 Root，且 `su`、`suu` 或自定义命令已授权本机请求（首次使用时请在手机上同意 Root 弹窗）。
@@ -92,7 +92,7 @@ temp_work/             运行期临时文件（设备端元数据 JSON、图标�
 
 ```text
 成品/
-├─ AppKeeper.exe                 独立可执行文件（由 scripts/build_exe.ps1 生成）
+├─ AppKeeper.exe                 独立可执行文件（由 scripts/build_exe.ps1 或 GitHub Actions 生成，不纳入源码 Git 跟踪）
 ├─ main.pyw                      图形入口（pythonw 无控制台）
 ├─ requirements.txt              PySide6 依赖
 ├─ LICENSE                       MIT
@@ -144,7 +144,9 @@ cd 成品
 powershell -ExecutionPolicy Bypass -File scripts\build_exe.ps1
 ```
 
-构建脚本优先使用 `成品\.venv`（或工作区上一级的 `.venv`），使用 PyInstaller 单文件、无控制台模式（`--windowed`），把 `android_helper/helper.dex` 与 `tools/platform-tools/` 一并打包；中间产物位于 `build\`，最终输出到 `build\dist\AppKeeper.exe`，并同时复制为 `成品\AppKeeper.exe` 便于直接分发。首次启动单文件程序需要解压运行时，可能比源码启动慢几秒；运行数据始终写在 exe 所在目录。
+构建脚本优先使用当前目录的 `.venv`（或工作区上一级的 `.venv`），使用 PyInstaller 单文件、无控制台模式（`--windowed`），把 `android_helper/helper.dex` 与 `tools/platform-tools/` 一并打包；中间产物位于 `build\`，最终输出到 `build\dist\AppKeeper.exe`，并同时复制为程序根目录的 `AppKeeper.exe` 便于直接分发。首次启动单文件程序需要解压运行时，可能比源码启动慢几秒；运行数据始终写在 exe 所在目录。
+
+仓库也提供 `.github/workflows/release-windows.yml`：在 GitHub Actions 页面手动触发（或在发布新版时调用 GitHub API）即可在 Windows 云端重新运行测试、构建 `AppKeeper.exe`，并作为 Release 附件发布，无需在本地上传几十 MB 的二进制文件。
 
 如需重新生成图标：先 `pip install pillow`，再运行 `.\.venv\Scripts\python.exe scripts\make_icon.py`（应用运行本身不依赖 Pillow）。
 

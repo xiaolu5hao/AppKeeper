@@ -6,3 +6,5 @@ dist/
 build/
 *.spec
 .venv/
+# 编译产物由 scripts/build_exe.ps1 或 GitHub Actions 生成并随 Release 发布
+/AppKeeper.exe
